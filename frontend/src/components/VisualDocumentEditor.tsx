@@ -2,6 +2,8 @@
 // 🏷️ 파일명 : VisualDocumentEditor.tsx
 // 🎭 역할(Role) : Core (위지윅 시각 문서 편집기 메인 코어 뷰)
 // 🎯 주요기능 : ProseMirror 상태/트랜잭션 라이프사이클 관리, 스크롤/커서 양방향 동기화, 인쇄 페이지 가이드 및 서브모듈 오케스트레이션
+// 🚨 @PATCH : 2026-11-20 — [퍼블리싱 및 PDF 미리보기 미사용 환경에서 위지윅 에디터 비활성화/숨김 방어]:
+//             1) onPdfPagePreview가 없거나 data-publishing="true" 환경에서는 pageGuides를 강제 false 처리하여 에디터(data-onrivi-editor-host)의 opacity: 0 및 pointer-events: none 비활성화를 원천 차단
 // 🚨 @PATCH : 2026-11-14 — [본문 인용([@키]) 삽입 시 선택된 단어/문구 보존 및 바로 뒤 삽입]:
 //             1) 텍스트가 선택된 상태에서 본문 인용을 삽입할 때 선택 텍스트를 덮어쓰지 않고 선택 영역 끝(pending.selection.to) 바로 옆에 [@키]를 삽입하도록 개선
 // 🚨 @PATCH : 2026-11-10 — [/명령어 선택 시 Space(스페이스바)로 적용 지원]:
@@ -1198,9 +1200,14 @@ export default function VisualDocumentEditor({
 
   useEffect(() => {
     const isInsidePicturebook = Boolean(host.current?.closest('[data-picturebook="true"]'));
-    setPageGuides(!isInsidePicturebook && pageStorage.getItem('onrivi_tabs_page_guides') === 'true');
+    const isPublishing = Boolean(host.current?.closest('[data-publishing="true"]'));
+    if (!onPdfPagePreview || isInsidePicturebook || isPublishing) {
+      setPageGuides(false);
+      return;
+    }
+    setPageGuides(pageStorage.getItem('onrivi_tabs_page_guides') === 'true');
     const handleToggle = (e: any) => {
-      if (host.current?.closest('[data-picturebook="true"]')) {
+      if (host.current?.closest('[data-picturebook="true"]') || host.current?.closest('[data-publishing="true"]') || !onPdfPagePreview) {
         setPageGuides(false);
         return;
       }
@@ -1212,7 +1219,7 @@ export default function VisualDocumentEditor({
     };
     window.addEventListener('onrivi:toggle-page-guides', handleToggle);
     return () => window.removeEventListener('onrivi:toggle-page-guides', handleToggle);
-  }, []);
+  }, [onPdfPagePreview]);
 
   const button = (label: string, command: Command, removeSlash = false) => (
     <button
@@ -1455,9 +1462,9 @@ export default function VisualDocumentEditor({
         <div
           ref={host}
           data-onrivi-editor-host
-          style={pageGuides ? { position: 'absolute', opacity: 0, pointerEvents: 'none', width: '100%' } : undefined}
+          style={pageGuides && onPdfPagePreview ? { position: 'absolute', opacity: 0, pointerEvents: 'none', width: '100%' } : undefined}
         />
-        {pageGuides && (
+        {pageGuides && onPdfPagePreview && (
           <div className="onrivi-pdf-page-preview flex flex-col gap-2" data-editor-controls>
             <p className="text-xs text-slate-600 dark:text-zinc-300">
               PDF 출력 기준 페이지입니다. +로 출력용 페이지 나누기를 지정하고, 본문 편집은 상태 표시줄의 페이지 보기 버튼을 다시 눌러 진행하세요.

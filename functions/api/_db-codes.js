@@ -2,6 +2,7 @@
 // 📊 [OMD-CODE-CONST-0001] functions/api/_db-codes.js
 // 🎯 @KICK  : DB 스키마 컬럼 및 모듈 통신에 사용되는 전역 공통 코드/상수 정의
 // 🛡️ @GUARD : DB 저장 및 통신 코드값 영문 대문자 통일(AGENTS.md 규칙 2), Object.freeze 불변성 보장
+// 🚨 @PATCH : 2026-11-20 — [공통코드 추가] Onrivi Publishing 도서 프로젝트용 BOOK_ITEM_TYPE 및 BOOK_ITEM_SOURCE 그룹·코드 반영 (개발자 승인 완료)
 // 🚨 @PATCH : 2026-11-02 — [공통코드 전면 확장] DB(common_codes)와 100% 일치하도록 전체 코드 그룹 및 상수 완전체 정의
 // 🚨 @PATCH : 2026-11-02 — [표준 주석화] 구분선(=) 및 상세 JSDoc 표준 적용
 // 🔗 @TABLES: common_code_groups, common_codes, subscriptions, users, support_inquiries, payment_logs, user_audit_logs
@@ -44,6 +45,8 @@ export const DB_CODES = Object.freeze({
     AUTH_PROVIDER: 'AUTH_PROVIDER',
     BLOG_CATEGORY: 'BLOG_CATEGORY',
     AUDIT_ACTION: 'AUDIT_ACTION',
+    BOOK_ITEM_TYPE: 'BOOK_ITEM_TYPE',
+    BOOK_ITEM_SOURCE: 'BOOK_ITEM_SOURCE',
   }),
 
   /**
@@ -153,5 +156,28 @@ export const DB_CODES = Object.freeze({
     ADMIN_REVOKE: 'ADMIN_REVOKE',
     USER_WITHDRAW: 'USER_WITHDRAW',
     USER_DELETE: 'USER_DELETE',
+  }),
+
+  /**
+   * [그룹코드] BOOK_ITEM_TYPE - 온리비 퍼블리싱 도서 구성 항목 유형 코드
+   */
+  BOOK_ITEM_TYPE: Object.freeze({
+    COVER: 'COVER',
+    TITLE_PAGE: 'TITLE_PAGE',
+    COPYRIGHT: 'COPYRIGHT',
+    PREFACE: 'PREFACE',
+    PART: 'PART',
+    CHAPTER: 'CHAPTER',
+    DIVIDER: 'DIVIDER',
+    APPENDIX: 'APPENDIX',
+    AUTHOR_BIO: 'AUTHOR_BIO',
+  }),
+
+  /**
+   * [그룹코드] BOOK_ITEM_SOURCE - 도서 구성 항목 생성·수정 소스 우선순위 코드
+   */
+  BOOK_ITEM_SOURCE: Object.freeze({
+    AUTO: 'AUTO',
+    MANUAL: 'MANUAL',
   }),
 });

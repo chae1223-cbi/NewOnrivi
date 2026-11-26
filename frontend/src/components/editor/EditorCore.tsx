@@ -3,6 +3,7 @@
  * 🏷️ 파일명 : EditorCore.tsx
  * 🎭 역할(Role) : Core (핵심 도메인 뷰 — 마크다운 편집기 및 미리보기 스플릿뷰 렌더링)
  * 🎯 주요기능 : Monaco Editor, MarkdownViewer/VisualDocumentEditor 스플릿뷰, 브레드크럼, 탭바, 플로팅 툴바, 문서 링크 픽커 렌더링
+ * 🚨 @PATCH : 2026-11-20 — [Author·Publishing 플로팅 툴바 단일 공통화]: 인라인 플로팅 툴바 본체를 공용 컴포넌트(FloatingFormatToolbar)로 추출·교체하여 단일 관리 보장
  * 🚨 @PATCH : 2026-11-19 — [웹드라이브 연결 끊김 시 읽기 전용(Read-Only) 보호]: isWebDriveReadOnly일 때 Monaco/VisualDocumentEditor/그림책/미디어 편집 및 치환을 차단하고 열려 있는 문서 읽기·복사만 허용
  * 🚨 @PATCH : 2026-11-08 — [플로팅 툴바 서식 적용 후 툴바 유지 & ESC 닫기]: 엔터/클릭 시 툴바를 닫지 않고 서식만 연속 적용하도록 유지하고 ESC 입력 시에만 툴바를 닫도록 개선
  * 🚨 @PATCH : 2026-11-08 — [플로팅 툴바 키보드 네비게이션 & 엔터 에디터 복귀]: 방향키(좌/우/상/하)로 툴바 버튼 순환 이동 및 엔터/스페이스 입력 시 현재 커서 서식 적용 후 에디터로 즉시 복귀 지원
@@ -21,6 +22,7 @@ import { createPortal } from 'react-dom';
 import Editor from '@monaco-editor/react';
 import MarkdownViewer, { isPathInsideWorkspace } from '@/components/MarkdownViewer';
 import VisualDocumentEditor from '@/components/VisualDocumentEditor';
+import FloatingFormatToolbar from '@/components/editor/FloatingFormatToolbar';
 import { PreviewToolbar } from '@/components/preview/PreviewToolbar';
 import { PreviewFindWidget } from '@/components/preview/PreviewFindWidget';
 import UnifiedTabBar from '@/components/UnifiedTabBar';
@@ -875,244 +877,39 @@ export default function EditorCore(props: EditorCoreProps) {
                               const isInTable = !visualFloatingOriginRef.current && curLine.trim().startsWith('|') && (curLine.match(/\|/g) || []).length >= 2;
 
                               return (
-                                <div className="flex flex-row items-center gap-3.5 min-w-max">
-                                  {/* 서식 */}
-                                  <div className="flex flex-row items-center gap-1 text-zinc-800 dark:text-zinc-100">
-                                    <button type="button" data-floating-bold tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('BOLD'))} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center text-[15px] font-black cursor-pointer" title="굵게 (Enter)">B</button>
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('ITALIC'))} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center text-[15px] italic font-serif cursor-pointer" title="기울임 (Enter)">I</button>
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('INLINE_CODE'))} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center cursor-pointer" title="인라인 코드 (Enter)">
-                                      <img src="/icons/Password.png" alt="인라인 코드" className="w-5 h-5 object-contain dark:invert" />
-                                    </button>
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('UNDERLINE'))} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center text-[15px] underline font-bold cursor-pointer" title="밑줄 (Enter)">U</button>
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('STRIKETHROUGH'))} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center text-[15px] font-bold cursor-pointer" title="취소선 (Enter)"><span className="line-through">S</span></button>
-                                  </div>
-                                  <div className="w-px h-7 bg-black/15 dark:bg-white/15" />
-                                  {/* 제목 */}
-                                  <div className="flex flex-row items-center gap-1">
-                                    <div className="flex items-center border border-emerald-600/30 dark:border-emerald-500/40 rounded-lg bg-emerald-500/10 dark:bg-emerald-500/15 py-0.5 px-1.5 gap-1.5 text-emerald-800 dark:text-emerald-300">
-                                      <button
-                                        type="button"
-                                        tabIndex={0}
-                                        onMouseDown={(e) => e.preventDefault()}
-                                        onClick={() => {
-                                          const next = Math.max(1, floatingHeadingLevel - 1);
-                                          setFloatingHeadingLevel(next);
-                                          executeFloatingItem(() => dispatchCommand(`H${next}`));
-                                        }}
-                                        disabled={floatingHeadingLevel === 1}
-                                        className="w-6 h-7 flex items-center justify-center rounded hover:bg-black/5 dark:hover:bg-white/5 focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-30 text-[10px] font-bold cursor-pointer"
-                                        title="제목 크기 키우기 및 즉시 적용 (Enter)"
-                                      >▲</button>
-                                      <button
-                                        type="button"
-                                        tabIndex={0}
-                                        onMouseDown={(e) => e.preventDefault()}
-                                        onClick={() => executeFloatingItem(() => dispatchCommand(`H${floatingHeadingLevel}`))}
-                                        className="w-8 h-7 flex items-center justify-center font-extrabold text-[13px] hover:bg-black/10 dark:hover:bg-white/10 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded shrink-0 cursor-pointer"
-                                        title={`제목 ${floatingHeadingLevel} 적용 (Enter)`}
-                                      >H{floatingHeadingLevel}</button>
-                                      <button
-                                        type="button"
-                                        tabIndex={0}
-                                        onMouseDown={(e) => e.preventDefault()}
-                                        onClick={() => {
-                                          const next = Math.min(6, floatingHeadingLevel + 1);
-                                          setFloatingHeadingLevel(next);
-                                          executeFloatingItem(() => dispatchCommand(`H${next}`));
-                                        }}
-                                        disabled={floatingHeadingLevel === 6}
-                                        className="w-6 h-7 flex items-center justify-center rounded hover:bg-black/5 dark:hover:bg-white/5 focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-30 text-[10px] font-bold cursor-pointer"
-                                        title="제목 크기 줄이기 및 즉시 적용 (Enter)"
-                                      >▼</button>
-                                    </div>
-                                  </div>
-                                  <div className="w-px h-7 bg-black/15 dark:bg-white/15" />
-                                  {/* 문단 */}
-                                  <div className="flex flex-row items-center gap-1 text-zinc-800 dark:text-zinc-100">
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('HR'))} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center text-[15px] font-bold cursor-pointer" title="구분선 (Enter)">—</button>
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('ORDERED_LIST'))} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center cursor-pointer" title="숫자 목록 (Enter)">
-                                      <img src="/icons/ListNumbers.png" alt="숫자 목록" className="w-5 h-5 object-contain dark:invert" />
-                                    </button>
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('LIST'))} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center cursor-pointer" title="글머리 기호 (Enter)">
-                                      <img src="/icons/ListBullets.png" alt="글머리 기호" className="w-5 h-5 object-contain dark:invert" />
-                                    </button>
-                                    <div id="floating-quote-dropdown-container" className="relative inline-flex items-center rounded-lg border border-zinc-400 dark:border-zinc-600 bg-white/70 dark:bg-zinc-800/70">
-                                      <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => { dispatchCommand('QUOTE'); setFloatingQuoteDropdown(prev => ({ ...prev, open: false })); })} className="w-8 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-l-lg transition-all flex items-center justify-center cursor-pointer" title="인용구 (기본) (Enter)">
-                                        <img src="/icons/WechatLogo.png" alt="인용구" className="w-5 h-5 object-contain dark:invert" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        tabIndex={0}
-                                        onMouseDown={(e) => {
-                                          e.preventDefault();
-                                          e.stopPropagation();
-                                        }}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          executeFloatingItem(() => dispatchCommand('QUOTE'));
-                                          const rect = e.currentTarget.getBoundingClientRect();
-                                          const winH = window.innerHeight;
-                                          const spaceBelow = winH - rect.bottom;
-                                          const dropUp = spaceBelow < 210;
-                                          setFloatingQuoteDropdown(prev => ({
-                                            open: !prev.open,
-                                            x: rect.left,
-                                            y: dropUp ? rect.top : rect.bottom,
-                                            dropUp,
-                                          }));
-                                        }}
-                                        className="w-4 h-9 hover:bg-black/10 dark:hover:bg-white/10 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-r-lg transition-all flex items-center justify-center text-[8px] text-zinc-700 dark:text-zinc-200 font-bold cursor-pointer"
-                                        title="인용구 적용 및 Alert 태그 선택 (Enter)"
-                                      >▼</button>
-                                    </div>
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('CHECK'))} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center cursor-pointer" title="체크리스트 (Enter)">
-                                      <img src="/icons/ListChecks.png" alt="체크리스트" className="w-5 h-5 object-contain dark:invert" />
-                                    </button>
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('REMOVE_PREFIX'))} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center cursor-pointer" title="태그 취소 (Enter)">
-                                      <img src="/icons/Eraser.png" alt="태그 취소" className="w-5 h-5 object-contain dark:invert" />
-                                    </button>
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('CLEAN_DOC'))} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center cursor-pointer" title="문서 서식 일괄 정리 (Enter)">
-                                      <img src="/icons/MagicWand.png" alt="문서 서식 일괄 정리" className="w-5 h-5 object-contain dark:invert" />
-                                    </button>
-                                  </div>
-                                  <div className="w-px h-7 bg-black/15 dark:bg-white/15" />
-                                  {/* 삽입 */}
-                                  <div className="flex flex-row items-center gap-1 text-zinc-800 dark:text-zinc-100">
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('LINK'), true)} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center cursor-pointer" title="링크 (Enter)">
-                                      <img src="/icons/Link.png" alt="링크" className="w-5 h-5 object-contain dark:invert" />
-                                    </button>
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('DOCLINK'), true)} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center cursor-pointer" title="문서 연결 (Enter)">
-                                      <img src="/icons/BookBookmark.png" alt="문서 연결" className="w-5 h-5 object-contain dark:invert" />
-                                    </button>
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('CITE'))} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center cursor-pointer" title="인용(참조문헌) (Enter)">
-                                      <Icon name="NewspaperClipping" size={20} className="text-zinc-800 dark:text-zinc-100" />
-                                    </button>
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('FOOTNOTE'))} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center text-[14px] font-black font-serif cursor-pointer" title="각주 (Enter)">fn</button>
-                                    <div className="w-px h-5 mx-0.5 bg-black/15 dark:bg-white/15 shrink-0" />
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('IMAGE'), true)} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center cursor-pointer" title="이미지 (Enter)">
-                                      <img src="/icons/Farm.png" alt="이미지" className="w-5 h-5 object-contain dark:invert" />
-                                    </button>
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('YOUTUBE'), true)} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center cursor-pointer" title="동영상삽입 (Enter)">
-                                      <img src="/icons/FilmReel.png" alt="동영상삽입" className="w-5 h-5 object-contain dark:invert" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      tabIndex={0}
-                                      id="datetime-format-trigger"
-                                      onMouseDown={(e) => {
-                                        e.preventDefault();
-                                        executeFloatingItem(() => dispatchCommand('NOW'));
-                                      }}
-                                      onClick={() => executeFloatingItem(() => dispatchCommand('NOW'))}
-                                      className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center cursor-pointer"
-                                      title="달력 및 날짜/시간 삽입 (Enter)"
-                                    >
-                                      <img src="/icons/Calendar.png" alt="달력 및 날짜/시간 삽입" className="w-5 h-5 object-contain dark:invert" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      tabIndex={0}
-                                      onMouseDown={(e) => {
-                                        e.preventDefault();
-                                        executeFloatingItem(() => dispatchCommand('SIGNATURE'));
-                                      }}
-                                      onClick={() => executeFloatingItem(() => dispatchCommand('SIGNATURE'))}
-                                      className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center text-zinc-800 dark:text-zinc-100 cursor-pointer"
-                                      title="서명/발신인 (왼쪽 정렬) (Ctrl+Alt+R) (Enter)"
-                                    >
-                                      <Icon name="Signature" size={19} className="text-zinc-800 dark:text-zinc-100" />
-                                    </button>
-                                  </div>
-                                  <div className="w-px h-7 bg-black/15 dark:bg-white/15" />
-                                  {/* 고급 및 표 열 정렬 */}
-                                  <div className="flex flex-row items-center gap-1 text-zinc-800 dark:text-zinc-100">
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('MAP'), true)} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center cursor-pointer" title="지도 삽입 (Enter)">
-                                      <img src="/icons/MapTrifold.png" alt="지도 삽입" className="w-5 h-5 object-contain dark:invert" />
-                                    </button>
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('TABLE'), true)} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center cursor-pointer" title="표 생성 (Enter)">
-                                      <img src="/icons/Table.png" alt="표 생성" className="w-5 h-5 object-contain dark:invert" />
-                                    </button>
-                                    {isInTable && (
-                                      <>
-                                        <button
-                                          type="button"
-                                          tabIndex={0}
-                                          onMouseDown={(e) => {
-                                            e.preventDefault();
-                                            executeFloatingItem(() => {
-                                              if (typeof window !== 'undefined' && (window as any).setTableColumnAlign) {
-                                                (window as any).setTableColumnAlign('left');
-                                              }
-                                            });
-                                          }}
-                                          onClick={() => {
-                                            executeFloatingItem(() => {
-                                              if (typeof window !== 'undefined' && (window as any).setTableColumnAlign) {
-                                                (window as any).setTableColumnAlign('left');
-                                              }
-                                            });
-                                          }}
-                                          className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center text-[15px] font-bold text-blue-600 dark:text-blue-400"
-                                          title="현재 열 왼쪽 정렬 (Alt+Shift+L) (Enter)"
-                                        >
-                                          ⇤
-                                        </button>
-                                        <button
-                                          type="button"
-                                          tabIndex={0}
-                                          onMouseDown={(e) => {
-                                            e.preventDefault();
-                                            executeFloatingItem(() => {
-                                              if (typeof window !== 'undefined' && (window as any).setTableColumnAlign) {
-                                                (window as any).setTableColumnAlign('center');
-                                              }
-                                            });
-                                          }}
-                                          onClick={() => {
-                                            executeFloatingItem(() => {
-                                              if (typeof window !== 'undefined' && (window as any).setTableColumnAlign) {
-                                                (window as any).setTableColumnAlign('center');
-                                              }
-                                            });
-                                          }}
-                                          className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center text-[15px] font-bold text-blue-600 dark:text-blue-400"
-                                          title="현재 열 가운데 정렬 (Alt+Shift+C) (Enter)"
-                                        >
-                                          ↔
-                                        </button>
-                                        <button
-                                          type="button"
-                                          tabIndex={0}
-                                          onMouseDown={(e) => {
-                                            e.preventDefault();
-                                            executeFloatingItem(() => {
-                                              if (typeof window !== 'undefined' && (window as any).setTableColumnAlign) {
-                                                (window as any).setTableColumnAlign('right');
-                                              }
-                                            });
-                                          }}
-                                          onClick={() => {
-                                            executeFloatingItem(() => {
-                                              if (typeof window !== 'undefined' && (window as any).setTableColumnAlign) {
-                                                (window as any).setTableColumnAlign('right');
-                                              }
-                                            });
-                                          }}
-                                          className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center text-[15px] font-bold text-blue-600 dark:text-blue-400"
-                                          title="현재 열 오른쪽 정렬 (Alt+Shift+R) (Enter)"
-                                        >
-                                          ⇥
-                                        </button>
-                                      </>
-                                    )}
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('CODE'))} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center" title="코드 블록 (Enter)">
-                                      <img src="/icons/FileCode.png" alt="코드 블록" className="w-5 h-5 object-contain dark:invert" />
-                                    </button>
-                                    <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => executeFloatingItem(() => dispatchCommand('LATEX'))} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center" title="수식(LaTeX) (Enter)">
-                                      <img src="/icons/PlusMinus.png" alt="수식(LaTeX)" className="w-5 h-5 object-contain dark:invert" />
-                                    </button>
-                                  </div>
-                                </div>
+                                <FloatingFormatToolbar
+                                  headingLevel={floatingHeadingLevel}
+                                  setHeadingLevel={setFloatingHeadingLevel}
+                                  isInTable={isInTable}
+                                  onExecute={(cmd, closeAfter) => executeFloatingItem(() => dispatchCommand(cmd), closeAfter)}
+                                  onQuoteButtonClick={() =>
+                                    executeFloatingItem(() => {
+                                      dispatchCommand('QUOTE');
+                                      setFloatingQuoteDropdown(prev => ({ ...prev, open: false }));
+                                    })
+                                  }
+                                  onQuoteDropdownClick={(e) => {
+                                    e.stopPropagation();
+                                    executeFloatingItem(() => dispatchCommand('QUOTE'));
+                                    const rect = e.currentTarget.getBoundingClientRect();
+                                    const winH = window.innerHeight;
+                                    const spaceBelow = winH - rect.bottom;
+                                    const dropUp = spaceBelow < 210;
+                                    setFloatingQuoteDropdown(prev => ({
+                                      open: !prev.open,
+                                      x: rect.left,
+                                      y: dropUp ? rect.top : rect.bottom,
+                                      dropUp,
+                                    }));
+                                  }}
+                                  onTableAlign={(align) =>
+                                    executeFloatingItem(() => {
+                                      if (typeof window !== 'undefined' && (window as any).setTableColumnAlign) {
+                                        (window as any).setTableColumnAlign(align);
+                                      }
+                                    })
+                                  }
+                                />
                               );
                             })()}
                           </div>

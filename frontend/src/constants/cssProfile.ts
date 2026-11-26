@@ -4,6 +4,9 @@ import { normalizeBookLayout } from '../lib/picturebook';
 // ====================================================================
 // 📊 [OMD-CORE-cssProfile-0006] cssProfile ➔ SYSTEM_PROFILE_IDS
 // 🎯 @KICK  : 시스템 프로필 식별자 목록을 정의한다
+// 🚨 @PATCH : 2026-11-21 — [신국판 코발트 북디자인 일반 서적 서식(onrivi-cobalt-book) 신규 탑재]:
+//             1) 출판 표준 신국판(shinguk 152×225mm, 약 150×220mm) 규격 기반 일반 서적·교양서·비즈니스 단행본 전용 시스템 서식 추가
+//             2) Cobalt Authority(#1d4ed8) 북디자인 헤딩·인용구·비교표 컬러 시스템 및 명조 본문(10pt / 행간 1.82 / 들여쓰기 1em) 적용
 // 🚨 @PATCH : **2026-11-14** — [온리비 시스템 서식 8종('온리비_*') 체계 전면 개편 및 정교화]:
 //             1) 기존 17종으로 분산·중복되어 있던 시스템 서식을 실생활·실무·집필 핵심 8종('온리비_사용 설명·절차 안내', '온리비_할 일·생활 기록', '온리비_가계부·지출 정리', '온리비_회의·대화 기록', '온리비_신청·제출 문서', '온리비_교과서·산문 집필', '온리비_업무·전략 보고서', '온리비_법률·계약 문서')으로 정교화 및 일원화
 //             2) 모든 시스템 제공 서식 명칭에 '온리비_' 접두사를 부여하고, 내부 전용 도움말 서식(HELP_PROFILE / 'onrivi-help')은 사용자 서식 목록(SYSTEM_PROFILES)에서 분리
@@ -68,6 +71,7 @@ export const SYSTEM_PROFILE_IDS = [
   'onrivi-meeting-notes',
   'onrivi-application-doc',
   'onrivi-prose-book',
+  'onrivi-cobalt-book',
   'onrivi-report',
   'onrivi-legal-contract',
   'onrivi-help',
@@ -721,6 +725,44 @@ SYSTEM_PROFILES.push(buildSystemProfile({
   },
   tableStructure: { outerBorderWidth: "1px", rowBorderWidth: "1px", colBorderWidth: "1px" },
   customCss: "",
+}));
+
+// 9. 온리비_코발트 북디자인 (신국판 일반서적)
+SYSTEM_PROFILES.push(buildSystemProfile({
+  id: "onrivi-cobalt-book",
+  name: "온리비_코발트 북디자인 (신국판 일반서적)",
+  description: "신국판(152×225mm, 약 150×220mm) 일반 단행본·교양서·비즈니스 서적 출판용 서식입니다. 코발트 신뢰(#1d4ed8) 컬러의 장·절 헤딩과 인용 박스, 가독성 높은 명조 본문(10pt)과 첫 줄 들여쓰기(1em)를 적용했습니다.",
+  pageStyle: {
+    fontFamily: "'Noto Serif KR', 'KoPubWorldBatang', 'NanumMyeongjo', 'Batang', serif",
+    fontUrl: "https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;700&display=swap",
+    fontSize: "10pt",
+    lineHeight: "1.82",
+    letterSpacing: "-0.015em",
+    backgroundColor: "#ffffff",
+    paperSize: "shinguk",
+    marginTop: "22mm",
+    marginBottom: "22mm",
+    marginLeft: "18mm",
+    marginRight: "16mm",
+  },
+  rules: {
+    h1: { "font-size": "21pt", "font-weight": "800", "color": "#1d4ed8", "text-align": "left", "border-bottom": "2px solid #1d4ed8", "padding-bottom": "10px", "margin-top": "32px", "margin-bottom": "22px", "line-height": "1.35" },
+    h2: { "font-size": "15pt", "font-weight": "700", "color": "#1e3a8a", "border-left": "4px solid #1d4ed8", "padding-left": "12px", "margin-top": "28px", "margin-bottom": "14px", "line-height": "1.45" },
+    h3: { "font-size": "12.5pt", "font-weight": "700", "color": "#2563eb", "margin-top": "20px", "margin-bottom": "10px", "line-height": "1.5" },
+    p: { "color": "#0f172a", "line-height": "1.82", "text-align": "justify", "text-indent": "1em", "margin-bottom": "6px", "sentence-gap": "2px" },
+    strong: { "color": "#1e3a8a", "font-weight": "700" },
+    a: { "color": "#1d4ed8", "text-decoration": "underline" },
+    li: { "color": "#0f172a", "line-height": "1.8" },
+    hr: { "border-top-style": "solid", "border-top-width": "1px", "border-top-color": "#93c5fd", "width": "30%", "margin-top": "28px", "margin-bottom": "28px" },
+    table: { "border-width": "1px", "border-color": "#bfdbfe" },
+    th: { "background-color": "#eff6ff", "color": "#1e3a8a", "font-weight": "700", "padding": "6px 12px", "border-color": "#bfdbfe" },
+    td: { "padding": "6px 12px", "border-color": "#e2e8f0", "color": "#0f172a" },
+    blockquote: { "border-left": "4px solid #1d4ed8", "background-color": "#eff6ff", "color": "#1e293b", "padding": "14px 18px", "border-radius": "0 8px 8px 0", "font-style": "normal" },
+    footnote: { "color": "#475569", "font-size": "8.5pt", "line-height": "1.6" },
+  },
+  hrStructure: { borderTopStyle: "solid", borderTopWidth: "1px", marginTopBottom: "28px", lineWidth: "30%" },
+  tableStructure: { outerBorderWidth: "1px", rowBorderWidth: "1px", colBorderWidth: "0px" },
+  customCss: ".custom-preview-container :is(h1,h2,h3,h4,h5,h6,hr) + p, .markdown-viewer-root :is(h1,h2,h3,h4,h5,h6,hr) + p { text-indent: 0px !important; }\n.custom-preview-container :is(blockquote,li,td,th) p, .markdown-viewer-root :is(blockquote,li,td,th) p { text-indent: 0px !important; }\n.custom-preview-container hr, .markdown-viewer-root hr { margin-left: auto !important; margin-right: auto !important; }",
 }));
 
 // ====================================================================

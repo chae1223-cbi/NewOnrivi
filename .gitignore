@@ -76,3 +76,8 @@ frontend/public/pagedjs/
 **/users_image_*
 **/temp_*
 **/test_*
+
+# Onrivi Publishing 번들 런타임(jlink JRE / EPUBCheck) 및 릴리즈 산출물
+apps/publishing/resources/jre/
+apps/publishing/resources/epubcheck/
+release-publishing/

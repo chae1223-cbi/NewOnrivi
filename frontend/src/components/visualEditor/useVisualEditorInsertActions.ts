@@ -1,6 +1,8 @@
 // ====================================================================
 // 📊 [OMD-HOOK-VisualEditorInsertActions] frontend/src/components/visualEditor/useVisualEditorInsertActions.ts
 // 🎯 @KICK  : 시각 에디터(VisualDocumentEditor)의 서식/블록 명령, 이미지/미디어/각주/서명/참고문헌/수식/문서링크/날짜 삽입 액션 및 외부 commandRef 브릿지 훅
+// 🚨 @PATCH : 2026-11-20 — [페이지 나누기 후 에디터 포커스 복원]: insertPageBreak 실행 직후 view.focus()를 호출하여 새 쪽 첫 줄로 커서가 즉시 이동하고 입력 가능하도록 보장
+// 🚨 @PATCH : 2026-11-20 — [페이지 나누기 액션 신설]: insertPageBreak 구현, blockCommands/commandMap/executeItem에 페이지 나누기(pagebreak) 연동
 // 🚨 @PATCH : 2026-11-12 — [다중 리스트 및 교차 블록 인용문 일괄 적용·해제 완비]:
 //             1) setQuote 실행 시 선택 영역이 여러 리스트(글머리, 체크, 번호 등)나 서로 다른 레벨에 걸쳐 있을 때 첫 행만 적용되던 결함을 해결하고, 선택된 모든 교차 블록을 단 하나의 blockquote로 일괄 감싸기 적용
 //             2) 인용문 내부에서는 동일 타입 재선택 시 인용문 껍데기(blockquote)를 안전하게 언랩(Unwrap)하여 원본 다중 리스트/문단 구조를 100% 무손실 복원
@@ -546,6 +548,32 @@ export function useVisualEditorInsertActions({
           });
           if (insertedPos >= 0) {
             const afterPos = insertedPos + hrNode.nodeSize;
+            if (afterPos === tr.doc.content.size || tr.doc.nodeAt(afterPos)?.type !== visualSchema.nodes.paragraph) {
+              tr = tr.insert(afterPos, visualSchema.nodes.paragraph.create());
+            }
+            tr = tr.setSelection(TextSelection.create(tr.doc, afterPos + 1));
+          }
+          dispatch(closeHistory(tr).scrollIntoView());
+        }
+        return true;
+      },
+    ],
+    [
+      '페이지 나누기',
+      (state, dispatch) => {
+        if (dispatch) {
+          const pbNode = visualSchema.nodes.page_break.create();
+          let tr = state.tr.replaceSelectionWith(pbNode);
+          let insertedPos = -1;
+          tr.doc.descendants((n, pos) => {
+            if (n === pbNode) {
+              insertedPos = pos;
+              return false;
+            }
+            return true;
+          });
+          if (insertedPos >= 0) {
+            const afterPos = insertedPos + pbNode.nodeSize;
             if (afterPos === tr.doc.content.size || tr.doc.nodeAt(afterPos)?.type !== visualSchema.nodes.paragraph) {
               tr = tr.insert(afterPos, visualSchema.nodes.paragraph.create());
             }
@@ -1189,12 +1217,50 @@ export function useVisualEditorInsertActions({
       onReferenceSettingsRef.current?.();
       return true;
     },
+    pagebreak: () => insertPageBreak(true),
+    page_break: () => insertPageBreak(true),
+    페이지나누기: () => insertPageBreak(true),
   };
   for (let level = 1; level <= 6; level++) nativeCommands[`h${level}`] = setHeadingBlock(level);
+
+  const insertPageBreak = (removeSlash = false) => {
+    const view = viewRef.current;
+    if (!view || readOnly) return false;
+    let tr = view.state.tr;
+    if (removeSlash && slashRange.current) {
+      tr = tr.delete(slashRange.current.from, slashRange.current.to);
+      slashRange.current = null;
+      setSlash(false);
+    }
+    const pbNode = visualSchema.nodes.page_break.create();
+    tr = tr.replaceSelectionWith(pbNode);
+    let insertedPos = -1;
+    tr.doc.descendants((n, pos) => {
+      if (n === pbNode) {
+        insertedPos = pos;
+        return false;
+      }
+      return true;
+    });
+    if (insertedPos >= 0) {
+      const afterPos = insertedPos + pbNode.nodeSize;
+      if (afterPos === tr.doc.content.size || tr.doc.nodeAt(afterPos)?.type !== visualSchema.nodes.paragraph) {
+        tr = tr.insert(afterPos, visualSchema.nodes.paragraph.create());
+      }
+      tr = tr.setSelection(TextSelection.create(tr.doc, afterPos + 1));
+    }
+    view.dispatch(closeHistory(tr).scrollIntoView());
+    view.focus();
+    return true;
+  };
 
   const executeItem = (id: string, removeSlash = false) => {
     const view = viewRef.current;
     if (!view || readOnly) return;
+    if (['pagebreak', 'page_break', 'PAGE_BREAK', '페이지나누기', '페이지분할'].includes(id)) {
+      insertPageBreak(removeSlash);
+      return;
+    }
     if (id === 'aiHelp') {
       if (removeSlash && slashRange.current) {
         view.dispatch(view.state.tr.delete(slashRange.current.from, slashRange.current.to));
@@ -1460,6 +1526,10 @@ export function useVisualEditorInsertActions({
       },
       INSERT_TABLE_ROW: tableAction('addRow'),
       DELETE_TABLE_ROW: tableAction('deleteRow'),
+      PAGE_BREAK: () => insertPageBreak(false),
+      PAGEBREAK: () => insertPageBreak(false),
+      pagebreak: () => insertPageBreak(false),
+      page_break: () => insertPageBreak(false),
       NOW: () => {
         openDatePickerRef.current();
         return true;

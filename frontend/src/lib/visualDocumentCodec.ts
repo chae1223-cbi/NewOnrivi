@@ -2,6 +2,7 @@
  * 프로그램명 : OnriviAuthor 
  * 버전 정보 : 1.0.1
  * 프로그램 ID : oaar-visual-codec
+ * 🚨 @PATCH : **2026-11-20** — [페이지 나누기 토큰 파싱 확장]: \pagebreak, \newpage, <!-- pagebreak -->, <!-- onrivi:page-break -->, <hr class="page-break" />를 독립 블록 및 page_break 노드로 100% 인식
  * 🚨 @PATCH : **2026-11-15** — [페이지 나누기 노드 텍스트 제거]: page_break toDOM에서 '수동 페이지 나누기' 문구를 제거해 순수 구분선으로 표시
  * 🚨 @PATCH : **2026-11-14** — [각주 정의([^1]: ...)의 참조 링크 오인식 방지]: 공백 없는 단일어·URL 형태의 각주 정의를 CommonMark 참조 링크로 해석해 본문 각주([^1], [Ctrl+Alt+F][^2])가 ^1·Ctrl+Alt+F 하이퍼링크로 왜곡되던 현상 차단 (references에서 `^` 접두어 각주 키 제외)
  * 🚨 @PATCH : **2026-11-14** — [개별 이동된 평탄화 리스트(indentPx)의 단계별 레벨 속성(data-onrivi-list-level) 및 직렬화 경계 강화]:
@@ -635,6 +636,11 @@ export function createVisualDocumentCodec(markdown: string) {
     if (/<\/table>\s*$/i.test(line) && index + 1 < lines.length && lines[index + 1].trim() && !starts.includes(index + 1)) starts.push(index + 1);
     // 🛡️ 빈 문단(<p></p>) 경계 분할: 연속된 빈 행이 뭉치지 않고 각각 독립 빈 문단 노드로 100% 복원
     if (/^\s*<p\b[^>]*>\s*<\/p>/i.test(line) && !starts.includes(index)) starts.push(index);
+    // 🛡️ 페이지 나누기 마커(\pagebreak, \newpage, <!-- pagebreak -->, hr.page-break) 경계 명시 분할
+    if (/^\s*(?:<!--\s*(?:onrivi:page-break|pagebreak|\[page-break\])\s*-->|<hr\s+class=["']page-break["']\s*\/?>|\\pagebreak|\\newpage)\s*$/i.test(line)) {
+      if (!starts.includes(index)) starts.push(index);
+      if (index + 1 < lines.length && lines[index + 1].trim() && !starts.includes(index + 1)) starts.push(index + 1);
+    }
     // 🛡️ onrivi 전용 주석 마커(list-indent, list-boundary, para-indent, quote-indent, table-widths) 경계 명시 분할
     if (/^\s*<!--\s*onrivi:(?:list-indent|list-boundary|para-indent|quote-indent|table-widths)\b/i.test(line)) {
       if (!starts.includes(index)) starts.push(index);
@@ -728,7 +734,7 @@ export function createVisualDocumentCodec(markdown: string) {
     const codeMathMatch = raw.trim().match(/^```(?:math|latex)\s*([\s\S]*?)```$/i);
     const isHtmlTable = /^\s*(?:<!--[\s\S]*?-->\s*)*<table\b[\s\S]*<\/table>\s*$/i.test(raw.trim());
     const isSignature = /^\s*<div\s+align=["'](left|right|center)["'][^>]*>[\s\S]*?<\/div>\s*$/i.test(raw.trim());
-    if (/^(?:<!--\s*(?:onrivi:page-break|\[page-break\])\s*-->|<hr\s+class=["']page-break["']\s*\/?>)$/.test(raw.trim())) {
+    if (/^(?:<!--\s*(?:onrivi:page-break|pagebreak|\[page-break\])\s*-->|<hr\s+class=["']page-break["']\s*\/?>|\\pagebreak|\\newpage)$/i.test(raw.trim())) {
       node = visualSchema.nodes.page_break.create();
     } else if (/^<p\b[^>]*>\s*<\/p>$/i.test(raw.trim())) {
       node = visualSchema.nodes.paragraph.create();

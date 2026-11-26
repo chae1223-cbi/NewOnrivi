@@ -1,6 +1,7 @@
 import { browserAccountStorage as localStorage } from '@/lib/browserAccountStorage';
 import { getResourceSettings, requireResourceSettings, saveResourceSettings } from '@/lib/resourceSettings';
 // 사용자 서식의 유일한 원본은 리소스 폴더의 profiles/userCssProfiles.json이다.
+// 🚨 @PATCH : 2026-11-20 — [출판 리소스 경로 격리]: 명시한 로컬 환경의 서식 저장 검증이 어서의 현재 활성 환경에 가로막히지 않도록 대상 환경 설정으로 확인
 // 선택한 저장소의 오류/빈 배열을 다른 파일이나 localStorage로 대체하지 않는다.
 import { CssProfile } from '@/types/cssProfile';
 import { SYSTEM_PROFILES, isSystemProfileId } from '@/constants/cssProfile';
@@ -22,6 +23,7 @@ import {
 // 📊 [OMD-STORE-profileStorage-0001] profileStorage.ts ➔ getEffectiveResourceFolder
 // 🎯 @KICK  : 유효한 공통 리소스 폴더 경로 또는 식별자 안전 획득
 // 🛡️ @GUARD : Rule 1(단일 주석 관리), 평문 우선 검사 및 loadSecureData 암호화 안전 복호화
+// 🚨 @PATCH : **2026-11-20** — [Onrivi Publishing 공용 연동]: window.publishingAPI에서도 electronAPI와 동일하게 readProfiles/saveProfiles 호출 지원
 // 🚨 @PATCH : **2026-10-07** — [구글 드라이브 서식 로컬 백업 캐시 영구 보존 및 토큰 만료 401 안전 복원]:
 //             1) fetchUserProfiles 성공 시 로컬 캐시(onrivi_cached_drive_profiles)에 2개 사용자 서식을 자동 백업하여 토큰 만료 시에도 서식 유실 원천 방어
 //             2) 구글 드라이브 401 만료 감지 시 onrivi_gdrive_token_expires_at 정확한 키 소거 및 onrivi:drive_token_expired 이벤트 브로드캐스트
@@ -210,7 +212,7 @@ export async function fetchUserProfiles(
   }
 
   // 2. 로컬 (Electron) 환경
-  const api = (window as any).electronAPI;
+  const api = (window as any).electronAPI || (window as any).publishingAPI;
   let folder = explicitFolder || '';
   if (!folder || (!/^(?:[a-zA-Z]:[\\/]|\/)/.test(folder) && !resourceFolderHandle)) {
     const localSettings = getResourceSettings('local');
@@ -274,8 +276,8 @@ export function persistUserProfiles(
   const save = async (): Promise<boolean> => {
     if (typeof window === 'undefined') return false;
     try {
-      const currentResource = requireResourceSettings();
-      if (!selectedResource || currentResource.kind !== selectedResource.kind || currentResource.path !== selectedResource.path ||
+      const currentResource = environment ? getResourceSettings(environment) : requireResourceSettings();
+      if (!selectedResource || !currentResource || currentResource.kind !== selectedResource.kind || currentResource.path !== selectedResource.path ||
         currentResource.folderId !== selectedResource.folderId ||
         (selectedResource.kind === 'drive' && localStorage.getItem('onrivi_active_drive_account') !== selectedAccount)) return false;
       if (selectedResource?.kind === 'drive') {
@@ -298,7 +300,7 @@ export function persistUserProfiles(
         const localSettings = getResourceSettings('local');
         targetFolder = (localSettings?.kind !== 'drive' ? localSettings?.path : '') || '';
       }
-      const api = (window as any).electronAPI;
+      const api = (window as any).electronAPI || (window as any).publishingAPI;
       if (api?.saveProfiles && targetFolder && /^(?:[a-zA-Z]:[\\/]|\/)/.test(targetFolder)) {
         const result = await api.saveProfiles(userProfiles, targetFolder);
         if (!result?.success) throw new Error(result?.error || 'PROFILE_SAVE_FAILED');

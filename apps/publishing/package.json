@@ -1,0 +1,43 @@
+{
+  "name": "onrivi-publishing",
+  "version": "0.1.0",
+  "description": "Onrivi Publishing - Standalone Book & EPUB Publishing App",
+  "author": "Onrivi Studio",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "dev": "node scripts/dev-launcher.mjs",
+    "prepare:epubcheck": "node scripts/prepare-epubcheck-runtime.mjs"
+  },
+  "build": {
+    "appId": "com.onrivi.publishing",
+    "productName": "Onrivi Publishing",
+    "directories": {
+      "output": "../../release-publishing"
+    },
+    "extraResources": [
+      {
+        "from": "resources/jre",
+        "to": "jre"
+      },
+      {
+        "from": "resources/epubcheck",
+        "to": "epubcheck"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "perMachine": false
+    }
+  }
+}

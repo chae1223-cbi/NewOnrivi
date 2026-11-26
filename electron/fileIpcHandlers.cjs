@@ -2,6 +2,7 @@
 // 📊 [OMD-ELECTRON-fileIpcHandlers-0001] electron/fileIpcHandlers.cjs
 // 🎯 @KICK  : Electron 데스크톱 파일 시스템, 폴더 탐색기, 다이얼로그 IPC 핸들러 모듈
 // 🛡️ @GUARD : Rule 1(표준 주석 규격), Rule 2(대문자 코드값), 5대 정밀 진단 로깅
+// 🚨 @PATCH : 2026-11-20 — [Author↔Publishing 양측 동시 수정 방어 및 원자적 저장]: file:save에 임시 파일 원자적 교체·심볼릭 링크 차단·선택적 expectedSha256 충돌 검증을 도입하고 file:read-with-hash IPC 신설
 // 🚨 @PATCH : 2026-11-09 — [desktopInlineImages 상대 경로 보정]: electron 폴더 내부에서 루트의 desktopInlineImages.js를 정상 참조하도록 '../desktopInlineImages'로 경로 수정
 // 🚨 @PATCH : 2026-11-11 — [DOC 파일 선택 지원]: 데스크톱 가져오기 대화상자에 기존 DOC 변환 경로의 확장자를 포함
 // 🚨 @PATCH : 2026-11-11 — [DOC 서식 보존 변환]: Word 자동화를 통한 임시 DOCX 변환 IPC를 연결
@@ -136,8 +137,25 @@ function registerFileIpcHandlers({
     }
   });
   
-  // 2. 현재 파일 덮어쓰기 저장 핸들러
-  ipcMain.handle('file:save', async (event, filePath, content) => {
+  const sha256Hex = (text) => crypto.createHash('sha256').update(Buffer.from(String(text ?? ''), 'utf8')).digest('hex');
+
+  // 1.5. 해시 포함 안전 텍스트 읽기 핸들러 (Author↔Publishing 동시 수정 충돌 감지용)
+  ipcMain.handle('file:read-with-hash', async (event, filePath) => {
+    let cleanPath = String(filePath || '').normalize('NFC');
+    if (cleanPath.startsWith('file:///')) {
+      cleanPath = decodeURIComponent(cleanPath.replace(/^file:\/\/\/?/, ''));
+    }
+    const resolved = path.resolve(cleanPath);
+    const stat = fs.lstatSync(resolved);
+    if (!stat.isFile() || stat.isSymbolicLink()) {
+      throw new Error('일반 텍스트 파일만 열 수 있습니다.');
+    }
+    const content = fs.readFileSync(resolved, 'utf-8');
+    return { content, sha256: sha256Hex(content), mtimeMs: stat.mtimeMs, size: stat.size };
+  });
+
+  // 2. 현재 파일 덮어쓰기 저장 핸들러 (임시 파일 원자적 교체 + 선택적 expectedSha256 충돌 검증)
+  ipcMain.handle('file:save', async (event, filePath, content, options = null) => {
     try {
       let cleanPath = filePath.normalize('NFC');
       if (cleanPath.startsWith('file:///')) {
@@ -148,7 +166,32 @@ function registerFileIpcHandlers({
       if (path.isAbsolute(cleanPath) || /^[a-zA-Z]:\//.test(normalized) || cleanPath.startsWith('/')) {
         cleanPath = path.resolve(cleanPath);
       }
-      fs.writeFileSync(cleanPath, content, 'utf-8');
+
+      const expectedSha256 = options && typeof options === 'object' ? String(options.expectedSha256 || '').trim().toLowerCase() : '';
+      const forceOverwrite = Boolean(options && typeof options === 'object' && options.forceOverwrite === true);
+
+      if (fs.existsSync(cleanPath)) {
+        const stat = fs.lstatSync(cleanPath);
+        if (stat.isSymbolicLink()) {
+          throw new Error('심볼릭 링크 파일에는 저장할 수 없습니다.');
+        }
+        if (expectedSha256 && !forceOverwrite) {
+          const currentContent = fs.readFileSync(cleanPath, 'utf-8');
+          const currentSha256 = sha256Hex(currentContent);
+          if (currentSha256 !== expectedSha256) {
+            return { ok: false, conflict: true, currentSha256 };
+          }
+        }
+      }
+
+      const tmpPath = `${cleanPath}.${process.pid}.${Date.now()}.tmp`;
+      try {
+        fs.writeFileSync(tmpPath, content, 'utf-8');
+        fs.renameSync(tmpPath, cleanPath);
+      } catch (atomicErr) {
+        try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch {}
+        throw atomicErr;
+      }
   
       // 🛡️ [도움말 3중 미러 자동 동기화 - 재빌드 시 초기화 영구 방어]
       const isHelpDoc = /(?:^|\/)help\/[^/]+\.md$/i.test(normalized) || /^(?:HELP-[^/]+|00_시작하기)\.md$/i.test(path.basename(cleanPath));
@@ -174,6 +217,9 @@ function registerFileIpcHandlers({
         }
       }
   
+      if (options && typeof options === 'object') {
+        return { ok: true, conflict: false, sha256: sha256Hex(content) };
+      }
       return true;
     } catch (e) {
       console.error('로컬 파일 덮어쓰기 저장 실패:', e);

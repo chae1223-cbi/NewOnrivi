@@ -14,7 +14,11 @@ function millimeters(value:unknown,fallback:number):number {
  return Number(match[1])*({mm:1,cm:10,in:25.4,px:25.4/96,pt:25.4/72}[match[2]?.toLowerCase() || 'mm'] || 1);
 }
 export function resolvePageGeometry(style:any={}) {
- const paper=PAPER_SIZES[String(style.paperSize || 'a4').toLowerCase()];
+ const customW = Number(style.customWidthMm);
+ const customH = Number(style.customHeightMm);
+ const paper = customW > 20 && customH > 20
+  ? { label: `사용자 지정 (${customW}×${customH}mm)`, width: customW, height: customH }
+  : PAPER_SIZES[String(style.paperSize || 'a4').toLowerCase()];
  if(!paper)throw new Error('서식관리의 용지 크기를 확인해 주세요.');
  const landscape=style.orientation==='landscape';
  const width=landscape?paper.height:paper.width,height=landscape?paper.width:paper.height;

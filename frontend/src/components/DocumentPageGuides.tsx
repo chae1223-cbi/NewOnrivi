@@ -1,6 +1,8 @@
 /**
  * 프로그램명 : OnriviAuthor
  * 버전 정보 : 1.0.1
+ * 🚨 @PATCH : **2026-11-20** — [중첩 relative 래퍼 환경 페이지 가이드라인 좌표 오차 보정]:
+ *             1) surface.offsetTop/offsetLeft 대신 host(root) 기준 getBoundingClientRect() 상대 좌표를 산출하여, VisualDocumentEditor 내부 relative 래퍼 및 용지 상·좌 여백이 있는 환경에서 가이드선이 위로 밀려 문단 중간을 가로지르던 현상 해결
  * 🚨 @PATCH : **2026-10-20** — [수동 페이지 나누기 선택자 확장]:
  *             1) manualBreaks 수집 시 [data-onrivi-page-break] 뿐만 아니라 .onrivi-page-break, .page-break, hr.page-break까지 전면 포괄하여 마크다운/위지윅 화면의 페이지 분할 위치 100% 동기화
  * 🚨 @PATCH : **2026-10-19** — [물리적 인쇄 용지 규격 1:1 일치 페이지 분할 가이드 및 원자적 블록 스냅 탑재]:
@@ -25,8 +27,10 @@ export default function DocumentPageGuides({host,style,source}:{host:React.RefOb
     try{
       const geometry=resolvePageGeometry(style),surface=root.querySelector<HTMLElement>('.visual-document-surface');if(!surface)return;
       const css=getComputedStyle(surface);
-      const surfaceTop=surface.offsetTop;
-      const surfaceLeft=surface.offsetLeft;
+      const rootRect=root.getBoundingClientRect();
+      const rect=surface.getBoundingClientRect(),scale=rect.width/surface.offsetWidth || 1;
+      const surfaceTop=(rect.top-rootRect.top)/scale + root.scrollTop;
+      const surfaceLeft=(rect.left-rootRect.left)/scale + root.scrollLeft;
       const surfaceWidth=surface.offsetWidth;
       setBounds({left:surfaceLeft,width:surfaceWidth});
 
@@ -39,7 +43,6 @@ export default function DocumentPageGuides({host,style,source}:{host:React.RefOb
       // 실제 물리적 1페이지 본문 높이 (A4 세로 기준 261mm = 약 986.45px)
       const pageHeight = mmToPx(geometry.contentHeight);
       
-      const rect=surface.getBoundingClientRect(),scale=rect.width/surface.offsetWidth || 1;
       // Measure actual content, not the blank space used to complete the last sheet.
       const last=surface.lastElementChild as HTMLElement | null;
       const total=last ? Math.max(0,(last.getBoundingClientRect().bottom-rect.top)/scale-paddingTop+(parseFloat(getComputedStyle(last).marginBottom)||0)) : 0;
