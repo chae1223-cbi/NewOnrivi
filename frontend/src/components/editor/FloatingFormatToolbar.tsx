@@ -3,6 +3,7 @@
 // 🎭 역할(Role) : Shared Core UI (Onrivi Author · Onrivi Publishing 공용 플로팅 서식 툴바 본체)
 // 🎯 @KICK  : Author(EditorCore)와 Publishing(PublishingFloatingToolbar)이 단일 소스에서 동일한 아이콘·개수·순서·기능의 플로팅 툴바를 공유
 // 🛡️ @GUARD : Rule 1(단일 주석 관리), Rule 3(역할 분리), Author 기존 동작(연속 서식·포커스 유지·표 열 정렬·Quote 드롭다운) 100% 무손실 보존
+// 🚨 @PATCH : 2026-12-01 — [Mermaid 다이어그램 버튼 복원]: Author·Publishing 공용 플로팅 툴바에 Mermaid 다이어그램(MERMAID) 삽입 버튼 복원
 // 🚨 @PATCH : 2026-11-20 — [페이지 나누기 버튼 추가]: 구분선(HR) 옆에 원클릭 페이지 나누기(PAGE_BREAK) 버튼 탑재
 // 🚨 @PATCH : 2026-11-20 — [Author·Publishing 플로팅 툴바 단일 공통화 신설] EditorCore 인라인 플로팅 툴바를 공용 컴포넌트로 추출
 // ====================================================================
@@ -206,6 +207,9 @@ export default function FloatingFormatToolbar({
         )}
         <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => onExecute('CODE')} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center" title="코드 블록 (Enter)">
           <img src="/icons/FileCode.png" alt="코드 블록" className="w-5 h-5 object-contain dark:invert" />
+        </button>
+        <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => onExecute('MERMAID')} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center cursor-pointer" title="Mermaid 다이어그램 (Enter)">
+          <Icon name="Chart" size={19} className="text-zinc-800 dark:text-zinc-100" />
         </button>
         <button type="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onClick={() => onExecute('LATEX')} className="w-9 h-9 hover:bg-black/5 dark:hover:bg-white/5 focus:bg-blue-500/15 dark:focus:bg-blue-500/25 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg transition-all flex items-center justify-center" title="수식(LaTeX) (Enter)">
           <img src="/icons/PlusMinus.png" alt="수식(LaTeX)" className="w-5 h-5 object-contain dark:invert" />

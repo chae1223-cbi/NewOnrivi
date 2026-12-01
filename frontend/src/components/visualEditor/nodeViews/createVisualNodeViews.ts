@@ -3,6 +3,9 @@
 // 🎯 @KICK  : table, visual_math, visual_inline_math, list_item, code_block, visual_footnote_ref, visual_footnote_def, visual_checkbox, source_block, mediaNodeView 10대 위지윅 NodeView 인스턴스화
 // 🛡️ @GUARD : Rule 3(역할 기반 분리: Core View) 준수 - DOM 렌더링 및 인터랙션 격리
 // 🚨 @PATCH : 2026-11-16 — [미디어(이미지/지도/동영상) 노드뷰 삭제 버튼 추가 및 포커스·삭제 지원]: 우측 상단 컨트롤에 삭제(🗑️) 버튼을 추가하고 지도/미디어 클릭 시 ProseMirror NodeSelection 및 에디터 포커스를 확보하여 Delete/Backspace 삭제 가능하도록 개선
+// 🚨 @PATCH : 2026-12-01 — [Mermaid 편집 시 실시간 렌더링 중단 → 적용 완료 클릭 시 일괄 렌더링]:
+//             1) Mermaid 코드 편집창(panel.open === true)이 열려 있는 동안에는 타이핑마다 SVG를 재렌더링하지 않도록 보류
+//             2) 헤더의 [적용 완료] 버튼 클릭 시 편집창을 접고 변경된 Mermaid 다이어그램을 한 번에 렌더링하도록 개선
 // 🚨 @PATCH : 2026-11-14 — [머메이드 다이어그램 및 원문(source_block) 편집 서랍 액션 버튼 토글 일원화]: 머메이드(code_block/source_block)와 일반 원문 블록도 HTML 표와 동일하게 평소에는 코드 편집 바를 숨기고 우측 상단 편집(✏️) 아이콘 버튼 클릭 시 펼쳐져 수정 및 닫기(코드 접기/적용 완료)가 가능하도록 통일
 // 🚨 @PATCH : 2026-11-13 — [시각 에디터 전 블록 액션 버튼(미디어/표/코드블록/머메이드/서명) 소형 아이콘화]: 모든 블록 컨트롤 버튼의 텍스트를 제거하고 13x13 SVG 아이콘과 툴팁(title/aria-label)으로 일원화하여 컨텐츠 가림 해소
 // 🚨 @PATCH : 2026-11-12 — [코드블록 상단 "CODE" 라벨 제거 및 언어 입력창 상시 노출]: header.textContent = 'CODE ' 라벨을 제거하고, 코드블록 언어 입력창(input)으로 직접 언어를 표시하도록 개선
@@ -622,13 +625,16 @@ export function createVisualNodeViews(options: CreateVisualNodeViewsOptions): No
       summary.hidden = true;
       const done = document.createElement('button');
       done.type = 'button';
-      done.innerHTML = ICON_CHECK;
-      done.title = '편집 완료 (코드 접기)';
-      done.setAttribute('aria-label', '편집 완료');
-      done.className = 'onrivi-media-control no-print';
+      done.innerHTML = `${ICON_CHECK}<span class="ml-1 text-[11px] font-bold">적용 완료</span>`;
+      done.title = '적용 완료 (다이어그램 렌더링 및 코드 접기)';
+      done.setAttribute('aria-label', '적용 완료');
+      done.className = 'onrivi-media-control no-print px-2 py-0.5 flex items-center whitespace-nowrap';
       done.contentEditable = 'false';
       done.addEventListener('mousedown', event => event.preventDefault());
-      done.addEventListener('click', () => { panel.open = false; });
+      done.addEventListener('click', () => {
+        panel.open = false;
+        render(true);
+      });
       header.append(done);
       panel.append(summary, header, pre);
       const preview = document.createElement('div');
@@ -683,7 +689,7 @@ export function createVisualNodeViews(options: CreateVisualNodeViewsOptions): No
       };
       const previewObserver = new MutationObserver(() => syncPreviewControls());
       previewObserver.observe(preview, { childList: true, subtree: true });
-      const render = () => {
+      const render = (force = false) => {
         const lang = String(node.attrs.params || '').split(/\s/)[0].toLowerCase();
         const mermaid = lang === 'mermaid';
         panel.setAttribute('data-mermaid', mermaid ? 'true' : 'false');
@@ -694,14 +700,22 @@ export function createVisualNodeViews(options: CreateVisualNodeViewsOptions): No
         else if (!previousSpecial && node.textContent) panel.open = false;
         previousSpecial = mermaid;
         const source = mermaid ? '```mermaid\n' + node.textContent + '\n```' : null;
-        if (source === renderedSource) return;
+        if (mermaid && panel.open && !force) {
+          // 편집창이 열려 있는 동안에는 타이핑마다 실시간 렌더링하지 않고 [적용 완료] 클릭 시 한 번에 렌더링
+          if (!node.textContent.trim()) {
+            renderedSource = null;
+            setImageMounts(previous => previous.filter(item => item.id !== id));
+          }
+          return;
+        }
+        if (!force && source === renderedSource) return;
         renderedSource = source;
         clearTimeout(renderTimer);
         if (source && node.textContent.trim()) {
           renderTimer = setTimeout(() => {
             setImageMounts(previous => [...previous.filter(item => item.id !== id), { id, element: preview, source }]);
             setTimeout(syncPreviewControls, 60);
-          }, 180);
+          }, force ? 0 : 120);
         } else {
           setImageMounts(previous => previous.filter(item => item.id !== id));
         }

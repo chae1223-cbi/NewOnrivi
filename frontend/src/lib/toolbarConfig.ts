@@ -62,6 +62,7 @@ export const TOOLBAR_ITEMS = [
 
   // 5. 코드 및 고급 (Code & Advanced)
   { id: 'codeblock', icon: '⌨️', name: '코드 블록', group: '코드', tagFormat: '```코드```', defaultHotkey: 'Ctrl+Shift+E', defaultCommand: 'code', insertText: '```markdown\n\n```\n\n', kind: 15 },
+  { id: 'mermaid', icon: '📊', name: 'Mermaid 다이어그램', group: '코드', tagFormat: '```mermaid```', defaultHotkey: '', defaultCommand: 'mermaid', insertText: '```mermaid\nflowchart TD\n  A[시작] --> B[완료]\n```\n\n', kind: 15 },
   { id: 'table', icon: '📶', name: '표', group: '코드', tagFormat: '| 표 |', defaultHotkey: 'Ctrl+T', defaultCommand: 'table', insertText: '| 열 1 | 열 2 |\n| --- | --- |\n| 내용 | 내용 |\n\n', kind: 15 },
   { id: 'math', icon: '🧮', name: '수식', group: '코드', tagFormat: '$$수식$$', defaultHotkey: 'Ctrl+Alt+M', defaultCommand: 'math', insertText: '$$수식$$\n\n', kind: 15 },
 
@@ -118,6 +119,7 @@ export const getDefaultCommands = () => {
 // 📊 [OMD-EDIT-toolbarConfig-0003] toolbarConfig.ts ➔ getSlashCommands
 // 🎯 @KICK  : TOOLBAR_ITEMS를 Monaco 슬래시 자동완성 항목으로 변환 (모달/액션/플레이스홀더 처리)
 // 🛡️ @GUARD : EXCLUDED_FROM_SLASH 필터, modalKeys/actionOnlyKeys 분기, 플레이스홀더 우선순위 매칭
+// 🚨 @PATCH : **2026-12-01** — [Mermaid 다이어그램 툴바·슬래시 명령어 복원]: TOOLBAR_ITEMS, SLASH_ALIASES, actionOnlyKeys에 mermaid(/mermaid, /다이어그램, /차트, /머메이드) 복원 등록
 // 🚨 @PATCH : **2026-10-01** — [서명/발신인 단축키 변경]: 다른 이름으로 저장(Ctrl+Shift+S)과의 오인·충돌 방지를 위해 서명/발신인(우측 정렬) 단축키를 Ctrl+Alt+R(Right)로 변경
 // 🚨 @PATCH : **2026-10-01** — [서명/발신인 우측 정렬 도구 추가] TOOLBAR_ITEMS에 signature(Ctrl+Alt+R, /sign, /사인) 추가 및 슬래시 다국어 듀얼 자동완성(/sign, /사인) 등록
 // 🚨 @PATCH : **2026-09-11** — 코드 블록(codeblock) 기본 언어를 javascript에서 markdown으로 변경 연동
@@ -139,7 +141,7 @@ export const SLASH_ALIASES: Record<string, string[]> = {
   checklist: ['할일', '체크리스트'], clear: ['초기화'], cleanDoc: ['정리'],
   link: ['링크'], taglink: ['문서연결'], image: ['사진', '이미지'],
   youtube: ['동영상'], map: ['지도'], add_reference: ['참조관리'],
-  codeblock: ['코드블록'], table: ['표'], math: ['수식'],
+  codeblock: ['코드블록'], mermaid: ['다이어그램', '차트', '플로우차트', '머메이드'], table: ['표'], math: ['수식'],
   now: ['날짜', '달력', '캘린더', '시간'], signature: ['사인', '서명'],
   styleSettings: ['서식'], aiHelp: ['인공지능'],
 };
@@ -199,7 +201,7 @@ export const getSlashCommands = (monaco: any, customCommands: Record<string, str
       // 💡 [한글 주석] 모달이 필요한 항목 (youtube 추가)
       const modalKeys = ['image', 'video', 'youtube', 'map', 'table', 'math', 'add_reference'];
       // 💡 [한글 주석] 텍스트 선 삽입 없이 액션만 실행하는 항목 (모달 수반 고급 기능 및 동적 시간 삽입 'now', 서명 'signature', 표 행 편집, 코드블록 언어선택 연동, 인용문 하단 빈 행 추가)
-      const actionOnlyKeys = ['cleanDoc', 'clear', 'calendar', 'image', 'video', 'youtube', 'map', 'table', 'math', 'now', 'signature', 'insertTableRow', 'deleteTableRow', 'taglink', 'footnote', 'styleSettings', 'aiHelp', 'add_reference', 'citation', 'codeblock', 'quote', 'quoteNote', 'quoteTip', 'quoteImportant', 'quoteWarning', 'quoteCaution'];
+      const actionOnlyKeys = ['cleanDoc', 'clear', 'calendar', 'image', 'video', 'youtube', 'map', 'table', 'math', 'now', 'signature', 'insertTableRow', 'deleteTableRow', 'taglink', 'footnote', 'styleSettings', 'aiHelp', 'add_reference', 'citation', 'codeblock', 'mermaid', 'quote', 'quoteNote', 'quoteTip', 'quoteImportant', 'quoteWarning', 'quoteCaution'];
 
       if (modalKeys.includes(item.id)) {
         command = {

@@ -1538,6 +1538,7 @@ export const useEditorHandlers = ({
       showToast("표 행이 삭제되었습니다.", "info");
     },
     code: () => insertBlockTag('```markdown', '```', '코드'),
+    mermaid: () => insertBlockTag('```mermaid', '```', 'flowchart TD\n  A[시작] --> B[완료]'),
     chart: () => insertBlockTag('```mermaid', '```', '그래프'),
     math: () => setIsFormulaModalOpen(true),
     latex: () => setIsFormulaModalOpen(true),

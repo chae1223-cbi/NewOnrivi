@@ -1,6 +1,7 @@
 // ====================================================================
 // 📊 [OMD-HOOK-VisualEditorInsertActions] frontend/src/components/visualEditor/useVisualEditorInsertActions.ts
 // 🎯 @KICK  : 시각 에디터(VisualDocumentEditor)의 서식/블록 명령, 이미지/미디어/각주/서명/참고문헌/수식/문서링크/날짜 삽입 액션 및 외부 commandRef 브릿지 훅
+// 🚨 @PATCH : 2026-12-01 — [Mermaid 다이어그램 삽입 액션 연동]: 플로팅 툴바(MERMAID) 및 슬래시(/mermaid, /다이어그램, /차트) 실행 시 mermaid 코드 블록을 생성하고 편집창을 펼치도록 연동
 // 🚨 @PATCH : 2026-11-20 — [페이지 나누기 후 에디터 포커스 복원]: insertPageBreak 실행 직후 view.focus()를 호출하여 새 쪽 첫 줄로 커서가 즉시 이동하고 입력 가능하도록 보장
 // 🚨 @PATCH : 2026-11-20 — [페이지 나누기 액션 신설]: insertPageBreak 구현, blockCommands/commandMap/executeItem에 페이지 나누기(pagebreak) 연동
 // 🚨 @PATCH : 2026-11-12 — [다중 리스트 및 교차 블록 인용문 일괄 적용·해제 완비]:
@@ -1220,6 +1221,34 @@ export function useVisualEditorInsertActions({
     pagebreak: () => insertPageBreak(true),
     page_break: () => insertPageBreak(true),
     페이지나누기: () => insertPageBreak(true),
+    mermaid: (state, dispatch) => {
+      if (!dispatch) return true;
+      const sample = state.selection.from < state.selection.to
+        ? state.doc.textBetween(state.selection.from, state.selection.to, '\n')
+        : 'flowchart TD\n  A[시작] --> B[완료]';
+      const mermaidNode = visualSchema.nodes.code_block.create(
+        { params: 'mermaid' },
+        sample ? state.schema.text(sample) : undefined
+      );
+      let tr = state.tr.replaceSelectionWith(mermaidNode);
+      let insertedPos = -1;
+      tr.doc.descendants((n, pos) => {
+        if (n === mermaidNode) {
+          insertedPos = pos;
+          return false;
+        }
+        return true;
+      });
+      if (insertedPos >= 0) {
+        const afterPos = insertedPos + mermaidNode.nodeSize;
+        if (afterPos >= tr.doc.content.size || tr.doc.nodeAt(afterPos)?.type !== visualSchema.nodes.paragraph) {
+          tr = tr.insert(afterPos, visualSchema.nodes.paragraph.create());
+        }
+        tr = tr.setSelection(TextSelection.create(tr.doc, insertedPos + 1, insertedPos + 1 + sample.length));
+      }
+      dispatch(closeHistory(tr).scrollIntoView());
+      return true;
+    },
   };
   for (let level = 1; level <= 6; level++) nativeCommands[`h${level}`] = setHeadingBlock(level);
 
@@ -1506,6 +1535,8 @@ export function useVisualEditorInsertActions({
       CHECKLIST: makeChecklist,
       QUOTE: setQuote(null),
       CODE_BLOCK: setCodeBlock,
+      MERMAID: nativeCommands.mermaid,
+      CHART: nativeCommands.mermaid,
       LINK: link,
       REMOVE_PREFIX: clear,
       CLEAR: clear,
@@ -1800,6 +1831,8 @@ export function useVisualEditorInsertActions({
         TOGGLE_CSS_STYLE: 'styleSettings',
         AI_DRAFT: 'aiHelp',
         CODE: 'codeblock',
+        MERMAID: 'mermaid',
+        CHART: 'mermaid',
         LATEX: 'math',
         MATH: 'math',
         SIGNATURE: 'signature',
